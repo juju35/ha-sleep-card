@@ -1,0 +1,27 @@
+{
+  "name": "ha-sleep-card",
+  "version": "1.0.0",
+  "description": "Illustrated Lovelace card for Home Assistant: how everyone slept against their own goal, the week from bedtime to wake-up, how regular it is and the trend, whatever the brand of the tracker.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juju35/ha-sleep-card.git"
+  },
+  "bugs": {
+    "url": "https://github.com/juju35/ha-sleep-card/issues"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs && node --check dist/ha-sleep-card.js",
+    "test": "node --test test/*.test.mjs",
+    "screenshots": "npm run build && node scripts/screenshots/sleep.mjs && node scripts/screenshots/animations.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@mdi/js": "^7.4.47",
+    "acorn": "^8.19.2",
+    "css-tree": "^3.2.1",
+    "playwright": "^1.66.0"
+  }
+}
