@@ -34,7 +34,7 @@ export default {
     goal: "cilj",
     nights7: "Poslednjih 7 noći",
     average: "Prosek",
-    bedtimes: "Vremena odlaska na spavanje",
+    bedtimes: "Vremena spavanja",
     most_regular: "najpravilnije: {p}",
     bed_spread: "{h}, ± {v} min",
     everyone: "Svi",
