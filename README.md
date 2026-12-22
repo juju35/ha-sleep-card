@@ -16,7 +16,8 @@
   <a href="https://www.home-assistant.io/integrations/google_health/"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/google_health.png" alt="Google Health" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.withings.com"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/withings.png" alt="Withings" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.sleepnumber.com"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/sleepiq.png" alt="SleepIQ" height="48"></a>&nbsp;&nbsp;
-  <a href="https://ouraring.com"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/oura.png" alt="Oura" height="48"></a>
+  <a href="https://ouraring.com"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/oura.png" alt="Oura" height="48"></a>&nbsp;&nbsp;
+  <a href="https://www.garmin.com"><img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/garmin.png" alt="Garmin" height="48"></a>
 </p>
 
 An illustrated Lovelace card for **everyone's sleep**: each person's last night against their own goal, their week from bedtime to wake-up, how regular it is and the trend over eight weeks, whatever the brand of the tracker.
@@ -55,6 +56,7 @@ The card reads the sensors of any sleep tracker: a duration (h, min or s) is eno
 | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/withings.png" alt="Withings" width="16"> | [Withings](https://www.home-assistant.io/integrations/withings/) (built in) | Sleep Analyzer and watches: duration, stages, in bed |
 | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/sleepiq.png" alt="SleepIQ" width="16"> | [SleepIQ](https://www.home-assistant.io/integrations/sleepiq/) (built in) | Sleep Number beds: duration, bedtime and wake-up |
 | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/oura.png" alt="Oura" width="16"> | [Oura](https://github.com/louispires/Oura-Home-Assistant-Integration) (custom) | Oura rings: duration, bedtime, wake-up and stages |
+| <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/images/garmin.png" alt="Garmin" width="16"> | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect) (custom) | Garmin watches: duration of the last night |
 
 ## Prerequisites
 
@@ -118,7 +120,7 @@ type: custom:sleep-mini-card
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `people` | list | a person per tracker | Both, YAML only: `duration`, and optionally `name`, `goal`, `source`, `bedtime`, `wake`, `deep`, `rem`, `light`, `awake`, `asleep`; the sensors left out are looked for on the same device |
+| `people` | list | a person per tracker | Both, YAML only: each person's sensors and goal ([below](#people)); the sensors left out are looked for on the same device |
 | `goal` | number or string | `8` | Both: the goal per night, in hours (`7.5`) or as `7:30` |
 | `title` | string | `Sleep` | Card title |
 | `show_title` | boolean | `true` | Both: show the title |
@@ -132,6 +134,28 @@ type: custom:sleep-mini-card
 | `animations` | boolean | `true` | Both: the « z » rising from the bed |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
+
+### People
+
+| Option | Default | Description |
+|---|---|---|
+| `duration` | required | The time slept, in `h`, `min` or `s` |
+| `name` | the device's name | The person's name |
+| `goal` | the card's `goal` | Their goal per night: `7.5` or `"7:30"` |
+| `source` |  | The tracker, shown under the name: *Watch* |
+| `bedtime`, `wake` | same device | When they went to bed and woke up (sensors with `device_class: timestamp`): the week's bars, the regularity and the weekend shift |
+| `deep`, `rem`, `light`, `awake` | same device | The duration of each stage: *Sleep stages* |
+| `asleep` | same device | A binary sensor on while they sleep: the status *Asleep* |
+
+### Status
+
+| Status | When |
+|---|---|
+| Rested | Last night reached at least 90 % of the goal, for everyone who has data |
+| Short | A last night is under 90 % of its goal |
+| Irregular | With one person on the card: rested, but bedtimes vary by 30 minutes or more over the week |
+| Asleep | Asleep now (with several people, when nobody else has a night to show) |
+| No data | No tracker has synced a night |
 
 ## Screenshots
 
