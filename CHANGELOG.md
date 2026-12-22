@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0 - 2026-12-22
+
+### Features
+- **Sleep Card** (`custom:sleep-card`): how everyone slept, illustrated. Each person's last night against **their own goal**, their last seven nights and how regular their bedtimes are.
+- **A person's week**, opened with a tap: the nights from bedtime to wake-up over the usual hours, the averages, the weekend shift, the **sleep stages** and the **trend over eight weeks**.
+- **Mixed brands** on one card: any sensor with a sleep duration; the bedtimes and stages of the same device are found by themselves.
+- **Illustrated header**: a bedroom, the sun over the bed by day, someone asleep under the moon by night.
+- **Sleep Mini Card** (`custom:sleep-mini-card`): the header and a figure per person, with a zoom to the full card.
+- Visual editor for both cards, light and dark themes, 22 languages.
