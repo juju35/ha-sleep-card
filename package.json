@@ -1,6 +1,6 @@
 {
   "name": "ha-sleep-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Illustrated Lovelace card for Home Assistant: how everyone slept against their own goal, the week from bedtime to wake-up, how regular it is and the trend, whatever the brand of the tracker.",
   "repository": {
     "type": "git",
