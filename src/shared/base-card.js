@@ -24,6 +24,7 @@ export class RcCard extends HTMLElement {
     this.toggleAttribute?.("hide-title", config.show_title === false);
     if (!this.shadowRoot) this._attach();
     this._sig = null;
+    this._content = null;
     this._render();
   }
 
