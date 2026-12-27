@@ -307,12 +307,12 @@ class SleepCard extends ScCard {
 
   _bindAfter(root) {
     for (const b of root.querySelectorAll("[data-who]") || [])
-      b.addEventListener("click", () => {
+      rcOn(b, "click", () => {
         this._who = Number(b.dataset.who);
         this._open.clear();
         this._redraw();
       });
-    root.querySelector("[data-back]")?.addEventListener("click", () => this._foldAll());
+    rcOn(root.querySelector("[data-back]"), "click", () => this._foldAll());
   }
 
   _miniBody(m) {
