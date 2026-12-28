@@ -56,10 +56,13 @@ export const setup = (s) => {
     if (p.stages)
       for (const [i, r] of ["deep", "rem", "light"].entries()) {
         put(id(`${r}_sleep`), p.stages[i], { unit_of_measurement: "min", device_class: "duration" }, wake);
+        // Its nights: a share of the sleep, a little more or less each time.
+        stats[id(`${r}_sleep`)] = p.nights.map((n, d) => ({ start: at(16 + d, 23), mean: Math.round(asleep(p, n) * (p.stages[i] / 444) * (1 + 0.12 * Math.sin(d * 2 + i * 3))) }));
         out[r] = id(`${r}_sleep`);
       }
     if (p.stages) {
       put(id("awake"), p.awake, { unit_of_measurement: "min", device_class: "duration" }, wake);
+      stats[id("awake")] = p.nights.map((_, d) => ({ start: at(16 + d, 23), mean: p.awake + Math.round(9 * Math.sin(d * 3)) }));
       out.awake = id("awake");
     }
     if (s.scene === "asleep") {
