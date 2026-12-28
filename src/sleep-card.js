@@ -13,6 +13,10 @@ const SL_ENOUGH = 0.9;
 // Bedtimes spread by this much (min, standard deviation) are irregular.
 const SL_IRREGULAR = 30;
 
+// The stages, deepest first, with their colours; the time awake is the last one.
+const SL_STAGES = [["deep", "violet"], ["rem", "cyan"], ["light", "blue"], ["awake", "amber"]];
+const SL_AWAKE = 3;
+
 // ── Header ───────────────────────────────────────────────────────────────────
 // A bedroom: by day the sun rises in the window over a made bed (unmade after a short night); by night the moon, and
 // someone asleep.
@@ -51,7 +55,7 @@ class SleepCard extends ScCard {
   static i18n = SL_I18N;
   static tones = SL_TONE;
   static refresh = SL_REFRESH;
-  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_week: true, show_stages: true, show_trend: true, animations: true };
+  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_week: true, week_stages: false, show_stages: true, stages_open: false, show_trend: true, animations: true };
 
   static getStubConfig() {
     return {};
@@ -62,12 +66,17 @@ class SleepCard extends ScCard {
   }
 
   _unfolded() {
-    return this._who != null || super._unfolded();
+    return this._who != null || this._night7 != null || super._unfolded();
   }
 
   _foldAll() {
     this._who = null;
+    this._night7 = null;
     super._foldAll();
+  }
+
+  _openAtFirst(key) {
+    return key === "stages" && this._config.stages_open === true;
   }
 
   // Eight weeks of hourly averages for the nights' lengths, and nine days of history for the bedtimes and wake-ups
@@ -81,13 +90,15 @@ class SleepCard extends ScCard {
     const ask = (msg) => Promise.resolve(h.callWS(msg)).catch(() => null);
     const from = (days) => new Date(rcDayStart(now, tz, -days)).toISOString();
     const times = people.flatMap((p) => [p.bedtime, p.wake]).filter(Boolean);
+    const parts = this._config.week_stages ? people.flatMap((p) => SL_STAGES.map(([k]) => p[k])).filter(Boolean) : [];
     try {
-      const [stats, history] = await Promise.all([
+      const [stats, history, stages] = await Promise.all([
         ask({ type: "recorder/statistics_during_period", start_time: from(SL_WEEKS * 7), statistic_ids: people.map((p) => p.duration), period: "hour", types: ["mean"] }),
         times.length ? ask({ type: "history/history_during_period", start_time: from(9), entity_ids: times, minimal_response: true, no_attributes: true, significant_changes_only: false }) : null,
+        parts.length ? ask({ type: "recorder/statistics_during_period", start_time: from(8), statistic_ids: parts, period: "hour", types: ["mean"] }) : null,
       ]);
       const old = this._data?.key === key ? this._data : {};
-      this._data = { key, stats: stats ?? old.stats ?? {}, history: history ?? old.history ?? {} };
+      this._data = { key, stats: stats ?? old.stats ?? {}, history: history ?? old.history ?? {}, stages: stages ?? old.stages ?? {} };
     } finally {
       this._busy = false;
     }
@@ -101,7 +112,7 @@ class SleepCard extends ScCard {
     const today = rcDayStart(now, tz);
     const live = slMinutes(st);
     const changed = Date.parse(st?.last_changed) || 0;
-    const past = rcMemo((this._memo ||= {}), `p-${p.duration}`, [this._data, today, st, h.states[p.bedtime], h.states[p.wake]], () => {
+    const past = rcMemo((this._memo ||= {}), `p-${p.duration}`, [this._config, this._data, today, st, h.states[p.bedtime], h.states[p.wake], ...(this._config.week_stages ? SL_STAGES.map(([k]) => h.states[p[k]]) : [])], () => {
       const one = (id, wake) => {
         const map = slTimes(this._data?.history?.[id], tz, wake);
         const t = slTime(h.states[id]?.state);
@@ -115,9 +126,12 @@ class SleepCard extends ScCard {
       const fresh = live != null && live > 0 && (changed >= today || beds.has(today));
       if (fresh) daily.set(today, live);
       else daily.delete(today);
+      const split = this._config.week_stages ? SL_STAGES.map(([k]) => [h.states[p[k]], slDaily(this._data?.stages?.[p[k]], slFactor(h.states[p[k]]) ?? NaN, tz)]) : [];
       const nights = Array.from({ length: 7 }, (_, i) => {
         const t = rcDayStart(now, tz, i - 6);
-        return { t, v: daily.get(t) || null, bed: beds.get(t) ?? null, wake: wakes.get(t) ?? null };
+        const v = daily.get(t) || null;
+        const parts = split.map(([s, days]) => Math.max(0, (i === 6 ? slMinutes(s) : days.get(t)) || 0));
+        return { t, v, parts: v && parts.slice(0, SL_AWAKE).some((x) => x > 0) ? parts : null, bed: beds.get(t) ?? null, wake: wakes.get(t) ?? null };
       });
       return { nights, trend: slTrend(daily, now, tz), spread: slSpread(nights.filter((n) => n.bed != null).map((n) => slAfterNoon(n.bed, tz))), weekend: slWeekend(nights, tz) };
     });
@@ -135,7 +149,7 @@ class SleepCard extends ScCard {
     // The states' number, not the states: the people are looked for again when an entity comes or goes.
     const list = rcMemo((this._memo ||= {}), "people", [this._config, h.entities, h.devices, Object.keys(h.states).length], () => slPeople(h, this._config));
     if (!list.length) return { state: "none", hint: this._t("none") };
-    const key = JSON.stringify(list.map((p) => [p.duration, p.bedtime, p.wake]));
+    const key = JSON.stringify(list.map((p) => [p.duration, p.bedtime, p.wake, ...(this._config.week_stages ? SL_STAGES.map(([k]) => p[k]) : [])]));
     if (h.callWS && !this._busy && (this._stale || this._data?.key !== key)) this._fetch(list, key);
     const now = Date.now();
     const people = list.map((p) => this._person(p, now, rcZone(h)));
@@ -207,7 +221,7 @@ class SleepCard extends ScCard {
     if (this._config.show_week === false || !m.people.some((p) => p.avg != null)) return "";
     const rows = m.people.map((p) => {
       const top = Math.max(p.goal, ...p.nights.map((n) => n.v ?? 0));
-      const bars = p.nights.map((n, i) => `<i${i === 6 ? ' class="on"' : ""} style="height:${n.v ? Math.max(6, (n.v / top) * 100).toFixed(0) : 0}%"></i>`).join("");
+      const bars = p.nights.map((n, i) => this._nightBar(n, top, i === 6)).join("");
       return `<span class="cn">${rcEsc(p.name)}</span><span class="bars t-${SL_TONE[p.avg != null && p.avg < p.goal * SL_ENOUGH ? "short" : "rested"]}">${bars}</span><span class="mut">${p.avg == null ? "–" : rcEsc(this._dur(p.avg))}</span>`;
     });
     return `${this._sec(this._t("nights7"), this._t("average"))}<div class="wks">${rows.join("")}</div>`;
@@ -253,19 +267,52 @@ class SleepCard extends ScCard {
       const step = hi - lo > 720 ? 180 : 120;
       for (let v = Math.ceil(lo / step) * step; v <= hi - 30; v += step) inner += `<path class="gd" d="M${X(v).toFixed(1)} 16V212"/><text x="${X(v).toFixed(1)}" y="10" text-anchor="middle">${rcEsc(this._after(v))}</text>`;
       inner += `<rect class="ub" x="${(X(avg(a)) - 9).toFixed(1)}" y="16" width="18" height="196" rx="5"/><rect class="uw" x="${(X(avg(z)) - 9).toFixed(1)}" y="16" width="18" height="196" rx="5"/>`;
-      draw = (n, y) => (n.bed != null && n.wake > n.bed ? `<rect class="nb" x="${X(a(n)).toFixed(1)}" y="${y}" width="${(X(z(n)) - X(a(n))).toFixed(1)}" height="18" rx="9"/>` : "");
+      draw = (n, y) => (n.bed != null && n.wake > n.bed ? this._bar(n, X(a(n)), y, X(z(n)) - X(a(n))) : "");
     } else {
-      const top = Math.max(p.goal, ...p.nights.map((n) => n.v ?? 0));
+      const top = Math.max(p.goal, ...p.nights.map((n) => (n.v ?? 0) + (n.parts?.[SL_AWAKE] ?? 0)));
       inner = `<path class="gd" d="M${(X0 + (p.goal / top) * W).toFixed(1)} 16V212"/><text x="${(X0 + (p.goal / top) * W).toFixed(1)}" y="10" text-anchor="end">${rcEsc(this._t("goal"))}</text>`;
-      draw = (n, y) => (n.v ? `<rect class="nb" x="${X0}" y="${y}" width="${((n.v / top) * W).toFixed(1)}" height="18" rx="9"/>` : "");
+      draw = (n, y) => (n.v ? this._bar(n, X0, y, ((n.v + (n.parts?.[SL_AWAKE] ?? 0)) / top) * W) : "");
     }
     const rows = p.nights
       .map((n, i) => {
         const y = 20 + i * 28;
-        return `<g class="${n.v != null && n.v < p.goal * SL_ENOUGH ? "sh1" : ""}"><text class="dy" x="0" y="${y + 13}">${label(n)}</text>${draw(n, y)}<text class="dy" x="356" y="${y + 13}" text-anchor="end">${n.v == null ? "–" : rcEsc(this._dur(n.v))}</text></g>`;
+        const tap = n.parts ? ` data-night="${n.t}" data-k="n-${n.t}" role="button" tabindex="0" aria-expanded="${this._night7 === n.t}" aria-label="${label(n)} ${rcEsc(this._dur(n.v))}"` : "";
+        return `<g class="${n.v != null && n.v < p.goal * SL_ENOUGH ? "sh1" : ""}"${tap}>${tap ? `<rect class="hit" x="0" y="${y - 5}" width="356" height="28" rx="6"/>` : ""}<text class="dy" x="0" y="${y + 13}">${label(n)}</text>${draw(n, y)}<text class="dy" x="356" y="${y + 13}" text-anchor="end">${n.v == null ? "–" : rcEsc(this._dur(n.v))}</text></g>`;
       })
       .join("");
-    return `${this._sec(this._t(timed.length >= 2 ? "bed_to_wake" : "nights7"), this._t("time_asleep"))}<svg class="nc" viewBox="0 0 356 214" role="img" aria-label="${rcEsc(this._t("nights7"))}">${inner}${rows}</svg>`;
+    return `${this._sec(this._t(timed.length >= 2 ? "bed_to_wake" : "nights7"), this._t("time_asleep"))}<svg class="nc" viewBox="0 0 356 214" role="${p.nights.some((n) => n.parts) ? "group" : "img"}" aria-label="${rcEsc(this._t("nights7"))}">${inner}${rows}</svg>${this._legend(p)}`;
+  }
+
+  // The stages of the bars that have them, and those of the night tapped.
+  _legend(p) {
+    const known = SL_STAGES.map(([k, tone], i) => [k, tone, i]).filter(([, , i]) => p.nights.some((n) => n.parts?.[i] > 0));
+    if (!known.length) return "";
+    const n = p.nights.find((x) => x.parts && x.t === this._night7);
+    const picked = n ? `<div class="pk"><b>${rcEsc(this._weekday(n.t - 12 * SL_HOUR))}</b>${known.map(([k, tone, i]) => `<span class="t-${tone}"><i></i>${rcEsc(this._t(k))} ${rcEsc(this._dur(n.parts[i]))}</span>`).join("")}</div>` : "";
+    return picked || `<div class="lg">${known.map(([k, tone]) => `<span class="t-${tone}"><i></i>${rcEsc(this._t(k))}</span>`).join("")}</div>`;
+  }
+
+  // A night of the week chart: one bar, or one split into its stages. Only how long each lasted is known, not when:
+  // they follow one another, deepest first.
+  _bar(n, x, y, w) {
+    if (!n.parts) return `<rect class="nb" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="18" rx="9"/>`;
+    const sum = n.parts.reduce((a, b) => a + b, 0);
+    let from = x;
+    const parts = n.parts.map((v, i) => {
+      const wide = (v / sum) * w;
+      const out = v > 0 ? `<rect class="t-${SL_STAGES[i][1]}" x="${from.toFixed(1)}" y="${y}" width="${Math.max(0.5, wide - 1).toFixed(1)}" height="18"/>` : "";
+      from += wide;
+      return out;
+    });
+    return `<clipPath id="n${n.t}"><rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="18" rx="6"/></clipPath><g class="sg" clip-path="url(#n${n.t})">${parts.join("")}</g>`;
+  }
+
+  // A night of everyone's week: a small bar, its stages from the deepest at the bottom (awake left out: it is not sleep).
+  _nightBar(n, top, last) {
+    const height = n.v ? Math.max(6, (n.v / top) * 100).toFixed(0) : 0;
+    if (!n.parts) return `<i${last ? ' class="on"' : ""} style="height:${height}%"></i>`;
+    const parts = n.parts.slice(0, SL_AWAKE).map((v, i) => `<u class="t-${SL_STAGES[i][1]}" style="flex:${v.toFixed(1)}"></u>`);
+    return `<i class="sp" style="height:${height}%">${parts.reverse().join("")}</i>`;
   }
 
   _figures(p) {
@@ -278,7 +325,7 @@ class SleepCard extends ScCard {
 
   // The stages of the last night, when the tracker gives them.
   _stages(p) {
-    const list = [["deep", "violet"], ["rem", "cyan"], ["light", "blue"], ["awake", "amber"]].filter(([k]) => p.stages[k] != null);
+    const list = SL_STAGES.filter(([k]) => p.stages[k] != null);
     if (this._config.show_stages === false || !list.some(([k]) => k !== "awake")) return "";
     const right = p.stages.awake == null ? "" : this._t("awake_for", { v: this._dur(p.stages.awake) });
     return this._fold("stages", this._t("stages"), right, () => {
@@ -309,9 +356,23 @@ class SleepCard extends ScCard {
     for (const b of root.querySelectorAll("[data-who]") || [])
       rcOn(b, "click", () => {
         this._who = Number(b.dataset.who);
+        this._night7 = null;
         this._open.clear();
         this._redraw();
       });
+    for (const g of root.querySelectorAll("[data-night]") || []) {
+      const t = Number(g.dataset.night);
+      const pick = () => {
+        this._night7 = this._night7 === t ? null : t;
+        this._redraw();
+      };
+      rcOn(g, "click", pick);
+      rcOn(g, "keydown", (ev) => {
+        if (ev.key !== "Enter" && ev.key !== " ") return;
+        ev.preventDefault();
+        if (!ev.repeat) pick();
+      });
+    }
     rcOn(root.querySelector("[data-back]"), "click", () => this._foldAll());
   }
 
@@ -349,6 +410,18 @@ class SleepCard extends ScCard {
     .ub { fill: #7452c8; opacity: .16; } .uw { fill: #d9730d; opacity: .16; }
     .stg { display: flex; gap: 2px; height: 14px; margin-top: 8px; border-radius: 5px; overflow: hidden; }
     .stg span { background: var(--t); }
+    /* The week's bars split into their stages, their legend and the night tapped. */
+    .sh1 .sg ~ .dy { fill: #d9730d; }
+    .hit { fill: transparent; }
+    [data-night] { cursor: pointer; outline: none; }
+    [data-night][aria-expanded="true"] .hit { fill: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+    [data-night]:focus-visible .hit { stroke: var(--primary-color); stroke-width: 1.5; }
+    .sg rect, .lg i, .pk i, .bars u { fill: var(--t); background: var(--t); }
+    .lg, .pk { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 2px 0; font-size: 12px; color: var(--secondary-text-color); }
+    .lg i, .pk i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 3px; }
+    .pk { padding: 8px 10px; border-radius: 10px; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+    .bars i.sp { display: flex; flex-direction: column; gap: 1px; background: none; opacity: 1; overflow: hidden; }
+    .bars u { display: block; }
     .tr polyline { fill: none; stroke: #7452c8; stroke-width: 2.2; stroke-linejoin: round; }
     .tr circle { fill: #7452c8; }
   `;
@@ -359,7 +432,7 @@ const slSchema = (booleans) => (lang) => [
   { name: "goal", selector: { number: { min: 4, max: 14, step: 0.25, mode: "box", unit_of_measurement: "h" } } },
   { name: "title", selector: { text: {} } },
   { name: "navigation_path", selector: { navigation: {} } },
-  ...rcBooleans("show_title", "show_subtitle", "illustration", "show_week", "show_stages", "show_trend", "animations", ...booleans),
+  ...rcBooleans("show_title", "show_subtitle", "illustration", "show_week", "week_stages", "show_stages", "stages_open", "show_trend", "animations", ...booleans),
   {
     name: "illustration_theme",
     selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(SL_I18N, lang, `ed_theme_${value}`) })) } },
@@ -367,7 +440,7 @@ const slSchema = (booleans) => (lang) => [
   ...rcAdvanced(SL_I18N, lang, "language"),
 ];
 
-const SL_HELPERS = ["goal", "zoom", "language"];
+const SL_HELPERS = ["goal", "week_stages", "zoom", "language"];
 
 rcRegister(SleepCard, rcEditor({ card: SleepCard, helpers: SL_HELPERS, schema: slSchema([]) }), "Sleep Card", "How everyone slept: the last night against each one's goal, the week from bedtime to wake-up, how regular it is and the trend");
 

@@ -126,7 +126,9 @@ type: custom:sleep-mini-card
 | `show_title` | boolean | `true` | Both: show the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title |
 | `show_week` | boolean | `true` | Both: the last seven nights |
+| `week_stages` | boolean | `false` | Both: the bars of the week split into their stages (deep, REM, light, awake); a tap on a night gives the time of each |
 | `show_stages` | boolean | `true` | Both: the sleep stages |
+| `stages_open` | boolean | `false` | Both: the *Sleep stages* section is open at first |
 | `show_trend` | boolean | `true` | Both: the trend over eight weeks |
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
@@ -169,6 +171,11 @@ type: custom:sleep-mini-card
 | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-beds.png" alt="Bedtimes" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-stages.png" alt="Sleep stages and trend" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-beds-dark.png" alt="Bedtimes, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-stages-dark.png" alt="Sleep stages and trend, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
+| Stages in the week's bars, a night tapped | Stages in everyone's week |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-week-stages.png" alt="Stages in the week" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-family-stages.png" alt="Stages in everyone's week" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-week-stages-dark.png" alt="Stages in the week, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-sleep-card/main/screenshots/sleep-family-stages-dark.png" alt="Stages in everyone's week, dark" width="400"> |
+
 ### Animations
 
 **Asleep**: with a dark theme someone sleeps in the bed, and a « z » rises every second and a half (still with `animations: false`, or when the system asks for reduced motion). By day nothing moves.
@@ -191,6 +198,7 @@ type: custom:sleep-mini-card
 - **A night** belongs to the day it ends on. The last one is the sensor's value once it has changed today; before noon, a tracker that has not synced yet still shows the night before. A day that only repeats the value of the day before, without a bedtime, is not a night
 - **Short**: under 90 % of the person's goal. **Irregular**: bedtimes that vary by 30 minutes or more (standard deviation over the week)
 - **Past nights**: the hourly statistics of the duration over eight weeks (`recorder/statistics_during_period`) and nine days of history for the bedtimes and wake-ups (`history/history_during_period`), fetched at first and every 15 minutes
+- **Stages of the week** (`week_stages`): eight days of the same hourly statistics for the stage sensors, which need long-term statistics (`state_class: measurement`); a night without them keeps its plain bar. A tracker gives how long each stage lasted, not when: they are drawn one after the other, deepest first. The time awake counts in the bar, not towards the goal
 - **Weekend shift**: the average bedtime of Friday and Saturday evenings against the others, shown from 45 minutes on
 - The card shows what the trackers record; it gives no medical advice
 

@@ -245,8 +245,13 @@ export class ScCard extends RcCard {
   }
 
   // A folded section: its title and a summary; chevron right folded, down unfolded. `body` is only built once open.
+  // The sections shown open before any tap; `_open` holds those that a tap has turned over.
+  _openAtFirst() {
+    return false;
+  }
+
   _fold(key, title, right, body) {
-    const open = this._open.has(key);
+    const open = this._open.has(key) !== this._openAtFirst(key);
     return `<div class="fold"><button class="fh" data-fold="${key}" data-k="f-${key}" aria-expanded="${open}"><span class="st">${rcEsc(title)}</span><span class="tot">${rcEsc(right)}</span><ha-icon icon="${open ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>${open ? body() : ""}</div>`;
   }
 

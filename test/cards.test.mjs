@@ -132,3 +132,43 @@ test("mini card: a figure per person; names escaped", async () => {
   const evil = await make("sleep-card", "family", { config: { people: config.people.map((p) => ({ ...p, name: "<i>x</i>", source: "<u>y</u>" })) } });
   assert.doesNotMatch(evil.html(), /<i>x|<u>y/);
 });
+
+test("week_stages: the bars split into their stages, a tap gives the times of a night", async () => {
+  const off = await make("sleep-card", "one");
+  assert.doesNotMatch(off.html(), /data-night|class="sg"/);
+  const { card, html, hass } = await make("sleep-card", "one", { config: { week_stages: true } });
+  assert.equal(hass.ws.length, 3, "eight days of the stages, asked apart");
+  assert.equal(hass.ws[2].statistic_ids.length, 4);
+  assert.equal((html().match(/class="sg"/g) || []).length, 7);
+  assert.doesNotMatch(html(), /class="nb"/);
+  // The last night is the sensors' own: 88, 102, 254 and 22 min.
+  const last = card._items.one.nights[6];
+  assert.deepEqual(json(last.parts), [88, 102, 254, 22]);
+  assert.doesNotMatch(html(), /class="pk"/);
+  card._night7 = last.t;
+  card._redraw();
+  assert.match(html(), /class="pk"[\s\S]*Deep 1 h 28[\s\S]*REM 1 h 42[\s\S]*Light 4 h 14[\s\S]*Awake 0 h 22/);
+  card._foldAll();
+  assert.doesNotMatch(html(), /class="pk"/);
+});
+
+test("week_stages: a night, or a person, without stages keeps its plain bar", async () => {
+  const { html } = await make("sleep-card", "family", { config: { week_stages: true } });
+  assert.equal((html().match(/class="sp"/g) || []).length, 7, "Alex alone has stages");
+  const none = await make("sleep-card", "one", { config: { week_stages: true }, callWS: async () => null });
+  assert.equal((none.html().match(/class="sg"/g) || []).length, 1, "no statistics: last night alone");
+  const { hass } = makeHass("one");
+  const states = Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [id, /_sleep$/.test(id) ? { ...s, state: "unknown" } : s]));
+  const { card } = await make("sleep-card", "one", { config: { week_stages: true }, states });
+  assert.equal(card._items.one.nights[6].parts, null);
+});
+
+test("stages_open: open at first, folded by a tap, open again after", async () => {
+  const { card, html } = await make("sleep-card", "one", { config: { stages_open: true } });
+  assert.match(html(), /class="stg"/);
+  card._open.add("stages");
+  card._redraw();
+  assert.doesNotMatch(html(), /class="stg"/);
+  card._foldAll();
+  assert.match(html(), /class="stg"/);
+});
