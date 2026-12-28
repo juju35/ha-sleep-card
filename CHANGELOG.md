@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-28
 
 ### Features
 - **Stages in the week's bars** (`week_stages`): each night split into deep, REM, light and awake; tap a night for the time of each (#10).
